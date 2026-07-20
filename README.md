@@ -69,6 +69,6 @@ application-specific or not yet stable enough to stand behind a version number.
 
 ---
 
-*Provenance: these primitives are currently mirrored from an internal package (`agent-shared`)
-where they run in production across several agents. Single-sourcing the two is a tracked
-follow-up; until then, treat this repository as the public copy of record for what it exports.*
+*Provenance: these primitives run in production across a private fleet of agents. That
+fleet's internal shared package re-exports them directly from this package — so this
+repository is their single source of truth, not a fork that can drift.*
