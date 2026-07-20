@@ -1,0 +1,27 @@
+{
+  "name": "@seneris/agent-contract",
+  "version": "0.1.0",
+  "description": "Typed content blocks and message attribution for LLM agent output — one shape for chat transcripts and documents.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./blocks": "./src/blocks.ts",
+    "./attribution": "./src/attribution.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "zod": "^4.0.0"
+  },
+  "dependencies": {
+    "marked": "^18.0.6"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "@types/bun": "^1.3.14",
+    "zod": "^4.4.3"
+  }
+}
