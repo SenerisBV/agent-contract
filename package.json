@@ -4,6 +4,9 @@
   "description": "Typed content blocks and message attribution for LLM agent output — one shape for chat transcripts and documents.",
   "type": "module",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./blocks": "./src/blocks.ts",
