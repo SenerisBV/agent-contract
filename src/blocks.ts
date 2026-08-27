@@ -9,7 +9,17 @@ export type Block =
   | { type: "text"; id: string; text: string }
   | { type: "heading"; id: string; level: 1 | 2 | 3; text: string }
   | { type: "list"; id: string; ordered: boolean; items: Block[][] }
-  | { type: "table"; id: string; headers: string[]; rows: string[][] };
+  | { type: "table"; id: string; headers: string[]; rows: string[][] }
+  | {
+      type: "stat";
+      id: string;
+      label: string;
+      unit?: string;
+      format?: "int" | "float1";
+      query: { sql: string };
+      cached?: { value: number | null; evaluatedAt: string };
+      stale?: boolean;
+    };
 
 export const blockSchema: z.ZodType<Block> = z.lazy(() =>
   z.discriminatedUnion("type", [
@@ -31,6 +41,18 @@ export const blockSchema: z.ZodType<Block> = z.lazy(() =>
       id: z.string(),
       headers: z.array(z.string()),
       rows: z.array(z.array(z.string())),
+    }),
+    z.object({
+      type: z.literal("stat"),
+      id: z.string(),
+      label: z.string(),
+      unit: z.string().optional(),
+      format: z.enum(["int", "float1"]).optional(),
+      query: z.object({ sql: z.string() }),
+      cached: z
+        .object({ value: z.number().nullable(), evaluatedAt: z.string() })
+        .optional(),
+      stale: z.boolean().optional(),
     }),
   ]),
 );

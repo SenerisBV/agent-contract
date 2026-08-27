@@ -1,4 +1,4 @@
-import { test, expect } from "bun:test";
+import { test, expect, describe } from "bun:test";
 import { markdownToBlocks, blockSchema } from "./blocks";
 
 test("headings, paragraphs, lists, tables become typed blocks", () => {
@@ -32,4 +32,30 @@ test("blockSchema validates a well-formed block tree", () => {
 
 test("blockSchema rejects a malformed block", () => {
   expect(() => blockSchema.parse({ type: "text", id: "x" })).toThrow();
+});
+
+describe("stat block", () => {
+  test("blockSchema accepts a stat block with query and cached value", () => {
+    const b = {
+      type: "stat" as const, id: "s0", label: "Avg steps / day", unit: "steps", format: "int" as const,
+      query: { sql: "SELECT 1" },
+      cached: { value: 8412, evaluatedAt: "2026-08-26T10:00:00.000Z" },
+      stale: false,
+    };
+    expect(blockSchema.parse(b)).toEqual(b);
+  });
+
+  test("blockSchema accepts a minimal stat block (query only)", () => {
+    const b = { type: "stat" as const, id: "s1", label: "Count", query: { sql: "SELECT 2" } };
+    expect(blockSchema.parse(b)).toEqual(b);
+  });
+
+  test("blockSchema rejects a stat block without a query", () => {
+    expect(() => blockSchema.parse({ type: "stat" as const, id: "s2", label: "x" })).toThrow();
+  });
+
+  test("markdownToBlocks never emits stat blocks", () => {
+    const out = markdownToBlocks("# h\n\nsome text\n\n- a\n- b");
+    expect(out.some((b) => b.type === "stat")).toBe(false);
+  });
 });
