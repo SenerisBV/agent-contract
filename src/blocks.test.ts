@@ -165,4 +165,58 @@ describe("blocksToMarkdown", () => {
   test("empty input renders an empty string", () => {
     expect(blocksToMarkdown([])).toBe("");
   });
+
+  test("pins backslash shapes that round-trip: lone, double, trailing, in header", () => {
+    // These four shapes survive the round-trip. Built as raw Block[] literals,
+    // not via markdownToBlocks, because markdownToBlocks strips backslashes
+    // before they reach the renderer and would hide the render-side behavior.
+    const blocks: Block[] = [
+      {
+        type: "table",
+        id: "b0",
+        headers: ["col"],
+        rows: [
+          ["x\\y"],      // lone backslash
+          ["x\\\\y"],    // two backslashes
+          ["x\\"],       // trailing backslash
+        ],
+      },
+      {
+        type: "heading",
+        id: "b1",
+        level: 1,
+        text: "heading with \\ backslash",
+      },
+    ];
+    expect(markdownToBlocks(blocksToMarkdown(blocks))).toEqual(blocks);
+  });
+
+  test("pins the known limit: cell with backslash-pipe truncates", () => {
+    // A table cell whose text is `x\|y` cannot round-trip. Marked counts
+    // backslash PARITY when deciding whether a `|` splits a cell, but never
+    // collapses `\\` when unescaping the cell text. This inconsistency means
+    // a literal backslash immediately before a pipe has NO representation in
+    // a marked-parsed table — it is a limit, not a bug to solve.
+    // This test exists so the limit is visible and documented, not discovered
+    // again by surprise.
+    const blocks: Block[] = [
+      {
+        type: "table",
+        id: "b0",
+        headers: ["col"],
+        rows: [["x\\|y"]],
+      },
+    ];
+    const md = blocksToMarkdown(blocks);
+    const back = markdownToBlocks(md);
+    // The backslash-pipe sequence is unrepresentable: the single backslash
+    // before the pipe gets escaped to two backslashes when rendered, but
+    // marked interprets two backslashes as an escaped backslash (not escaping
+    // the pipe), so the pipe still acts as a column boundary. The cell
+    // truncates to just the escaped backslash: "x\\".
+    expect(back[0]?.type).toBe("table");
+    if (back[0]?.type === "table") {
+      expect(back[0].rows[0]?.[0]).toBe("x\\\\");
+    }
+  });
 });

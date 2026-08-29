@@ -124,11 +124,16 @@ function tokensToBlocks(tokens: Token[], prefix: string): Block[] {
  *  ids included, because ids are positional and identical structure
  *  regenerates them identically.
  *
- *  Known limit, stated rather than discovered later: a `text` block whose
- *  text happens to be block-level markdown ("- a", "# h") re-lexes as that
- *  structure rather than as a paragraph. Reaching that state requires a
- *  source document with an escaped marker, which markdownToBlocks unescapes
- *  into `text`. It is not worth a re-escaping pass; it is worth knowing. */
+ *  Known limits, stated rather than discovered later:
+ *  - A `text` block whose text happens to be block-level markdown ("- a", "# h")
+ *    re-lexes as that structure rather than as a paragraph. Reaching that state
+ *    requires a source document with an escaped marker, which markdownToBlocks
+ *    unescapes into `text`. It is not worth a re-escaping pass; it is worth knowing.
+ *  - A table cell or header whose text contains a backslash immediately before a
+ *    pipe cannot round-trip. Marked counts backslash parity when splitting cells
+ *    but never collapses `\\` when unescaping — so odd parity leaves the pipe
+ *    unescaped and splits the row, truncating the cell. This is a limit of the
+ *    marked-GFM pair, not a bug to solve. */
 export function blocksToMarkdown(blocks: Block[]): string {
   return blocks.map(renderBlock).join("\n\n");
 }
