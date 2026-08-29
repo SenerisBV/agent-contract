@@ -129,11 +129,14 @@ function tokensToBlocks(tokens: Token[], prefix: string): Block[] {
  *    re-lexes as that structure rather than as a paragraph. Reaching that state
  *    requires a source document with an escaped marker, which markdownToBlocks
  *    unescapes into `text`. It is not worth a re-escaping pass; it is worth knowing.
- *  - A table cell or header whose text contains a backslash immediately before a
- *    pipe cannot round-trip. Marked counts backslash parity when splitting cells
- *    but never collapses `\\` when unescaping — so odd parity leaves the pipe
- *    unescaped and splits the row, truncating the cell. This is a limit of the
- *    marked-GFM pair, not a bug to solve. */
+ *  - A table cell or header whose text contains a backslash immediately before
+ *    a pipe cannot round-trip. Escaping the pipe puts a second backslash in
+ *    front of it, and marked counts parity: an EVEN run of backslashes means
+ *    the pipe is not escaped, so the row splits and the cell truncates. A
+ *    backslash-escaping pass does not rescue it — marked never collapses `\\`
+ *    when unescaping cell text, so escaping both characters was measured to
+ *    return a spurious backslash instead, and to corrupt four cell shapes that
+ *    round-trip correctly today. A limit of the marked-GFM pair, not a bug. */
 export function blocksToMarkdown(blocks: Block[]): string {
   return blocks.map(renderBlock).join("\n\n");
 }
