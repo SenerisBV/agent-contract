@@ -112,6 +112,17 @@ describe("blocksToMarkdown", () => {
     expect(blocksToMarkdown(blocks)).toBe("| item | qty |\n| --- | --- |\n| milk | 2 |");
   });
 
+  // Regression: a literal `|` inside a header or cell must be escaped when
+  // rendered, or it is read back as an extra column boundary and everything
+  // after it is silently dropped on re-lex. Assert on data surviving (the
+  // same shape the other round-trip tests use), not on an exact string.
+  test("round-trips a table whose cells contain literal pipes", () => {
+    const blocks = markdownToBlocks(
+      "| a | b\\|c |\n| --- | --- |\n| 1 | x\\|y |",
+    );
+    expect(markdownToBlocks(blocksToMarkdown(blocks))).toEqual(blocks);
+  });
+
   // The lossy case, asserted rather than mentioned. A stat block cannot
   // survive a round trip: markdownToBlocks never emits one (see the test
   // "markdownToBlocks never emits stat blocks" above), so it degrades to

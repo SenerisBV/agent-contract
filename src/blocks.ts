@@ -165,11 +165,18 @@ function renderList(b: Extract<Block, { type: "list" }>): string {
     .join("\n");
 }
 
+// A literal `|` inside a header or cell is a column boundary to the table
+// lexer, not data. Escape it before joining so blocksToMarkdown's round-trip
+// claim holds for cells that contain pipes, not just for cells that don't.
+function escapeTableCell(s: string): string {
+  return s.replace(/\|/g, "\\|");
+}
+
 function renderTable(b: Extract<Block, { type: "table" }>): string {
   return [
-    `| ${b.headers.join(" | ")} |`,
+    `| ${b.headers.map(escapeTableCell).join(" | ")} |`,
     `| ${b.headers.map(() => "---").join(" | ")} |`,
-    ...b.rows.map((r) => `| ${r.join(" | ")} |`),
+    ...b.rows.map((r) => `| ${r.map(escapeTableCell).join(" | ")} |`),
   ].join("\n");
 }
 
