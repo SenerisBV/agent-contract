@@ -1,5 +1,5 @@
 import { test, expect, describe } from "bun:test";
-import { markdownToBlocks, blockSchema } from "./blocks";
+import { markdownToBlocks, blocksToMarkdown, blockSchema, type Block } from "./blocks";
 
 test("headings, paragraphs, lists, tables become typed blocks", () => {
   const md = "# Title\n\nA paragraph.\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | 2 |";
@@ -57,5 +57,101 @@ describe("stat block", () => {
   test("markdownToBlocks never emits stat blocks", () => {
     const out = markdownToBlocks("# h\n\nsome text\n\n- a\n- b");
     expect(out.some((b) => b.type === "stat")).toBe(false);
+  });
+});
+
+describe("blocksToMarkdown", () => {
+  // The honest round-trip claim. NOT "markdown in === markdown out" — marked
+  // normalises whitespace, so that would fail on cosmetics. The claim that
+  // matters to a caller is that the STRUCTURE survives: re-lexing what we
+  // render reproduces the blocks we started from, ids included (ids are
+  // positional, so identical structure regenerates identical ids).
+  test("round-trips every kind markdownToBlocks emits", () => {
+    const md = [
+      "# Title",
+      "",
+      "A paragraph with **bold** and `code`.",
+      "",
+      "## Section",
+      "",
+      "- one",
+      "- two",
+      "",
+      "1. first",
+      "2. second",
+      "",
+      "| a | b |",
+      "| --- | --- |",
+      "| 1 | 2 |",
+    ].join("\n");
+    const blocks = markdownToBlocks(md);
+    expect(markdownToBlocks(blocksToMarkdown(blocks))).toEqual(blocks);
+  });
+
+  test("round-trips a nested list", () => {
+    const blocks = markdownToBlocks("- outer\n  - inner");
+    expect(markdownToBlocks(blocksToMarkdown(blocks))).toEqual(blocks);
+  });
+
+  test("renders headings at their level", () => {
+    // Annotated, not inline: `level: 3` in a bare array literal widens to
+    // `number` and will not satisfy Block's `1 | 2 | 3`.
+    const blocks: Block[] = [{ type: "heading", id: "b0", level: 3, text: "Deep" }];
+    expect(blocksToMarkdown(blocks)).toBe("### Deep");
+  });
+
+  test("renders an unordered list with two-space continuation", () => {
+    const blocks = markdownToBlocks("- outer\n  - inner");
+    expect(blocksToMarkdown(blocks)).toBe("- outer\n  - inner");
+  });
+
+  test("renders a GFM table", () => {
+    const blocks: Block[] = [
+      { type: "table", id: "b0", headers: ["item", "qty"], rows: [["milk", "2"]] },
+    ];
+    expect(blocksToMarkdown(blocks)).toBe("| item | qty |\n| --- | --- |\n| milk | 2 |");
+  });
+
+  // The lossy case, asserted rather than mentioned. A stat block cannot
+  // survive a round trip: markdownToBlocks never emits one (see the test
+  // "markdownToBlocks never emits stat blocks" above), so it degrades to
+  // text. What must NOT happen is silent disappearance.
+  test("degrades a stat block to a labelled value line", () => {
+    const blocks: Block[] = [{
+      type: "stat", id: "b0", label: "Resting HR", unit: "bpm", format: "int",
+      query: { sql: "select 1" }, cached: { value: 58.4, evaluatedAt: "2026-08-29T00:00:00Z" },
+    }];
+    expect(blocksToMarkdown(blocks)).toBe("**Resting HR:** 58 bpm");
+  });
+
+  test("renders a stat with no cached value as an em dash", () => {
+    const blocks: Block[] = [{
+      type: "stat", id: "b0", label: "Steps", query: { sql: "select 1" },
+    }];
+    expect(blocksToMarkdown(blocks)).toBe("**Steps:** —");
+  });
+
+  test("renders float1 to one decimal, and marks stale", () => {
+    const blocks: Block[] = [{
+      type: "stat", id: "b0", label: "Weight", unit: "kg", format: "float1",
+      query: { sql: "select 1" }, cached: { value: 71.25, evaluatedAt: "2026-08-29T00:00:00Z" },
+      stale: true,
+    }];
+    expect(blocksToMarkdown(blocks)).toBe("**Weight:** 71.3 kg (stale)");
+  });
+
+  test("a stat block survives as text, never vanishes", () => {
+    const blocks: Block[] = [{
+      type: "stat", id: "b0", label: "Steps", query: { sql: "select 1" },
+      cached: { value: 9000, evaluatedAt: "2026-08-29T00:00:00Z" },
+    }];
+    const back = markdownToBlocks(blocksToMarkdown(blocks));
+    expect(back).toHaveLength(1);
+    expect(back[0]?.type).toBe("text");
+    expect((back[0] as { text: string }).text).toContain("9000");
+  });
+
+  test("empty input renders an empty string", () => {
+    expect(blocksToMarkdown([])).toBe("");
   });
 });

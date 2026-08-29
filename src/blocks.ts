@@ -116,3 +116,84 @@ function tokensToBlocks(tokens: Token[], prefix: string): Block[] {
   }
   return out;
 }
+
+/** Block[] → GFM markdown. The inverse of `markdownToBlocks`, and lossy in
+ *  exactly one place: a `stat` block has no markdown form, so it degrades to
+ *  a bold label and its cached value. Everything markdownToBlocks EMITS
+ *  round-trips — `markdownToBlocks(blocksToMarkdown(b))` deep-equals `b`,
+ *  ids included, because ids are positional and identical structure
+ *  regenerates them identically.
+ *
+ *  Known limit, stated rather than discovered later: a `text` block whose
+ *  text happens to be block-level markdown ("- a", "# h") re-lexes as that
+ *  structure rather than as a paragraph. Reaching that state requires a
+ *  source document with an escaped marker, which markdownToBlocks unescapes
+ *  into `text`. It is not worth a re-escaping pass; it is worth knowing. */
+export function blocksToMarkdown(blocks: Block[]): string {
+  return blocks.map(renderBlock).join("\n\n");
+}
+
+function renderBlock(b: Block): string {
+  switch (b.type) {
+    case "heading":
+      return `${"#".repeat(b.level)} ${b.text}`;
+    case "text":
+      return b.text;
+    case "list":
+      return renderList(b);
+    case "table":
+      return renderTable(b);
+    case "stat":
+      return renderStat(b);
+  }
+}
+
+function renderList(b: Extract<Block, { type: "list" }>): string {
+  return b.items
+    .map((item, i) => {
+      const marker = b.ordered ? `${i + 1}. ` : "- ";
+      const pad = " ".repeat(marker.length);
+      const [first, ...rest] = item;
+      // The first block sits on the marker line; everything after it is a
+      // continuation, indented to the marker's width. That width is why
+      // "- outer\n  - inner" round-trips: markdownToBlocks reads two spaces
+      // as a nested list, and "- " is two characters.
+      const lines = [`${marker}${indentAfterFirst(first ? renderBlock(first) : "", pad)}`];
+      for (const nested of rest) lines.push(indentAll(renderBlock(nested), pad));
+      return lines.join("\n");
+    })
+    .join("\n");
+}
+
+function renderTable(b: Extract<Block, { type: "table" }>): string {
+  return [
+    `| ${b.headers.join(" | ")} |`,
+    `| ${b.headers.map(() => "---").join(" | ")} |`,
+    ...b.rows.map((r) => `| ${r.join(" | ")} |`),
+  ].join("\n");
+}
+
+/** Deliberately mirrors moopiOS's StatTileView (Views/BlockView.swift:117):
+ *  null -> "—", format "float1" -> one decimal, anything else -> zero
+ *  decimals. Two renderers of one value that disagree is the kind of
+ *  two-copies-of-a-fact drift this codebase keeps paying for; if that Swift
+ *  rule changes, change this one in the same commit. */
+function renderStat(b: Extract<Block, { type: "stat" }>): string {
+  const value = b.cached?.value;
+  const shown =
+    value === null || value === undefined
+      ? "—"
+      : b.format === "float1"
+        ? value.toFixed(1)
+        : value.toFixed(0);
+  return `**${b.label}:** ${shown}${b.unit ? ` ${b.unit}` : ""}${b.stale ? " (stale)" : ""}`;
+}
+
+function indentAll(s: string, pad: string): string {
+  return s.split("\n").map((l) => (l === "" ? l : pad + l)).join("\n");
+}
+
+function indentAfterFirst(s: string, pad: string): string {
+  const [first, ...rest] = s.split("\n");
+  return [first, ...rest.map((l) => (l === "" ? l : pad + l))].join("\n");
+}
